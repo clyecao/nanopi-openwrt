@@ -15,37 +15,61 @@ trap 'rm -rf "$work"' EXIT
 installed=(
     luci-ssl luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn
     luci-i18n-package-manager-zh-cn resize2fs
+    -dnsmasq dnsmasq-full luci-app-openclash luci-theme-argon
+    luci-i18n-argon-config-zh-cn kmod-nft-tproxy kmod-nft-socket kmod-inet-diag
     kmod-rtw88-8821cu iwinfo wpad-basic-mbedtls
 )
 optional=(
     luci-i18n-{ddns,sqm,upnp,ttyd,wol,statistics,aria2,ksmbd,smartdns}-zh-cn
     luci-i18n-{adblock,watchcat,banip,vnstat2,pbr,https-dns-proxy}-zh-cn
-    luci-proto-wireguard
+    luci-proto-wireguard luci-proto-openconnect luci-mod-rpc luci-lib-json
+    luci-theme-{openwrt,openwrt-2020,material}
+    luci-i18n-{dockerman,transmission,frpc,frps,mwan3,openvpn,udpxy,filemanager}-zh-cn
+    luci-app-adguardhome openvpn-openssl sing-box xray-core
+    kmod-nft-tproxy kmod-nft-socket kmod-inet-diag luci-compat
 )
 
 cd "$work"
 curl -fsSL --retry 3 "$base/$archive" -o "$archive"
 echo "$sha256  $archive" | sha256sum -c -
+"$src/third-party.sh"
 tar -xf "$archive"
 cd "${archive%.tar.zst}"
 cp -R "$src/files" files
 chmod -R a+rX files
-mkdir -p files/local_feed dl apk-root
+mkdir -p files/local_feed files/etc/openclash/core dl apk-root
+tar -xOzf "$work/inputs/core.tar.gz" clash > files/etc/openclash/core/clash_meta
+chmod 755 files/etc/openclash/core/clash_meta
+# Only these third-party packages may enter the default firmware.
+cp "$work"/custom/{luci-app-openclash,luci-theme-argon,luci-i18n-argon-config-zh-cn}-*.apk packages/
 make -s _check_keys
 apk="$PWD/staging_dir/host/bin/apk"
 repo=("$apk" --root "$PWD/apk-root" --arch aarch64_generic --keys-dir "$PWD/keys"
       --cache-dir "$PWD/dl" --repositories-file "$PWD/repositories")
 "${repo[@]}" add --initdb --usermode
-"${repo[@]}" fetch --recursive -o "$PWD/files/local_feed" "${optional[@]}"
+# Sign a separate, temporary index so the solver can combine the pinned
+# packages with official dependencies, without disabling signature checks.
+third="$work/custom"
+"$apk" mkndx --allow-untrusted --sign "$PWD/keys/local-private-key.pem" \
+    --output "$third/packages.adb" "$third"/*.apk
+local_repo=("$apk" --root "$PWD/apk-root" --arch aarch64_generic --keys-dir "$PWD/keys"
+            --no-network --repositories-file /dev/null)
+"${local_repo[@]}" -X "$third/packages.adb" query --fields name,version --format json '*' > third.json
+python3 -c 'import json; print(*sorted(p["name"] for p in json.load(open("third.json"))), sep="\n")' > third.list
+mapfile -t plugins < third.list
+for required in luci-app-{openclash,passwall,ssr-plus,mosdns,ddnsto,linkease,aliyundrive-webdav,turboacc} luci-theme-argon; do
+    grep -Fxq "$required" third.list || { echo "Missing $required" >&2; exit 1; }
+done
+"${repo[@]}" -X "$third/packages.adb" fetch --recursive -o "$PWD/files/local_feed" \
+    "${optional[@]}" "${plugins[@]}"
 
 # OpenWrt signs repository indexes, not individual APKs. Only index the
 # packages fetched above, then verify the new index with the local public key.
 "$apk" mkndx --allow-untrusted --sign "$PWD/keys/local-private-key.pem" \
     --output files/local_feed/packages.adb files/local_feed/*.apk
 # Install into a disposable root to test offline resolution and integrity.
-"$apk" --root "$PWD/apk-root" --arch aarch64_generic --keys-dir "$PWD/keys" \
-    --no-network --repositories-file /dev/null -X "$PWD/files/local_feed/packages.adb" \
-    add --usermode --no-scripts "${optional[@]}"
+"${local_repo[@]}" -X "$PWD/files/local_feed/packages.adb" \
+    add --usermode --no-scripts "${optional[@]}" "${plugins[@]}"
 
 # make_ext4fs can leave the inode bitmap padding clear on a 640 MiB
 # filesystem. Correct safe errors before the partition is packed. e2fsck
@@ -83,7 +107,8 @@ done
 cp "$prefix.manifest" artifacts/r4s-slim.manifest
 "${repo[@]}" list --installed --manifest > artifacts/r4s-slim-offline.manifest
 "${repo[@]}" query --available --fields name,version --format json '*' > available.json
-python3 "$src/check-versions.py" available.json artifacts/*.manifest
+python3 "$src/check-versions.py" available.json third.json artifacts/*.manifest
+cp third.json artifacts/r4s-slim-third-party.json
 cd artifacts
 sha256sum -- *.img.gz > SHA256SUMS
 mkdir -p "$out"

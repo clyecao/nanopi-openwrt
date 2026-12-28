@@ -1,5 +1,7 @@
 # NanoPi R4S Slim · OpenWrt 25.12.7
 
+**默认预装 OpenClash 0.48.002 和 Argon 3.2.3**。Argon 为默认主题。OpenClash 自带 ARM64 Meta 内核，导入自己的配置后再启用。详见[插件迁移、离线安装及兼容性说明](r4s-slim/PLUGINS.md)。
+
 只为 **NanoPi R4S 4 GB LPDDR4 普通版** 构建，使用 OpenWrt 官方 [rockchip/armv8 ImageBuilder](https://downloads.openwrt.org/releases/25.12.7/targets/rockchip/armv8/) 和 `friendlyarm_nanopi-r4s` 配置。请勿用于 R4S Enterprise、R4SE 或 1 GB 机型。
 
 ## 选择镜像
@@ -18,8 +20,8 @@
 ## 软件与升级
 
 - 预装 LuCI、HTTPS 支持、简体中文语言包、Firewall4、APK 软件包管理器和 RTL8821CU USB 无线网卡驱动。网口沿用官方配置，LAN 为 eth1，WAN 为 eth0。
-- 保留官方在线源，另在 `/local_feed` 内置带签名索引的离线源。包含 DDNS、SQM、UPnP、ttyd、WOL、统计、Aria2、KSMBD、SmartDNS、Adblock、Watchcat、BanIP、vnStat2、PBR、HTTPS DNS Proxy 和 WireGuard 协议支持。按需安装，例如 `apk --no-network add luci-i18n-sqm-zh-cn`。
-- 每次构建都从该稳定版的官方源解析软件包，并核对预装清单 `r4s-slim.manifest` 与离线清单 `r4s-slim-offline.manifest`。两者包含重复的公共依赖。内核模块跟随该版本内核。旧版第三方插件和 opkg 源不再随镜像分发。
+- 保留官方在线源，在 `/local_feed` 内置带签名索引的离线源。共 471 个包（含依赖），可在 LuCI 中选装或运行 `apk --no-network add luci-i18n-sqm-zh-cn`。离线源约占 225 MiB，请按需安装。
+- 预装包清单为 `r4s-slim.manifest`，离线包清单为 `r4s-slim-offline.manifest`，第三方包版本见 `r4s-slim-third-party.json`。三份清单有重叠。
 - 后续同版本系列、同文件系统升级可在 LuCI 的「系统 → 备份与升级」上传对应镜像。先备份并确认兼容性检查通过，勿强制刷写。旧版在线升级和自动扩容脚本不适用。
 
 ## 构建
@@ -30,10 +32,10 @@
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential curl file gawk gettext libncurses-dev \
-  libssl-dev python3 rsync unzip wget zlib1g-dev zstd
+sudo apt-get install -y build-essential bison curl file flex gawk gettext libncurses-dev \
+  libssl-dev perl python3 python3-yaml rsync unzip wget zlib1g-dev zstd
 ./r4s-slim/build.sh
 (cd release && sha256sum -c SHA256SUMS)
 ```
 
-修改 [build.sh](r4s-slim/build.sh) 中的 `installed` 和 `optional` 分别调整预装包与离线包。升级 OpenWrt 时，从[官方稳定版信息](https://downloads.openwrt.org/.versions.json)确认版本，再根据对应目标目录的 `sha256sums` 一并更新 `version` 和 `sha256`。脚本仅使用 `r4s-slim/files/` 作为自定义文件，仓库根目录旧版 `files/`、`*.seed` 和 `scripts/` 不参与构建。
+修改 [build.sh](r4s-slim/build.sh) 中的 `installed` 和 `optional` 分别调整预装包与离线包。第三方插件和内核的下载地址与校验值见 [third-party.lock](r4s-slim/third-party.lock)。升级 OpenWrt 时，从[官方稳定版信息](https://downloads.openwrt.org/.versions.json)确认版本，再根据对应目标目录的 `sha256sums` 一并更新 `version` 和 `sha256`。脚本仅使用 `r4s-slim/files/` 作为自定义文件，仓库根目录旧版 `files/`、`*.seed` 和 `scripts/` 不参与构建。

@@ -1,19 +1,33 @@
-"""Check both manifests against the versions in this release's signed indexes."""
+"""Validate the firmware and offline manifests against the two build indexes."""
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 
-available = defaultdict(set)
-for package in json.loads(Path(sys.argv[1]).read_text()):
-    available[package["name"]].add(package["version"])
 
-for manifest in map(Path, sys.argv[2:]):
-    packages = manifest.read_text().splitlines()
-    if not packages:
-        sys.exit(f"Empty manifest: {manifest}")
-    for line in packages:
+def index(filename):
+    return {p["name"]: p["version"] for p in json.loads(Path(filename).read_text())}
+
+
+official = index(sys.argv[1])
+third = index(sys.argv[2])
+overlap = official.keys() & third.keys()
+if overlap:
+    sys.exit(f"Third-party packages shadow official packages: {sorted(overlap)}")
+available = {**official, **third}
+for manifest in map(Path, sys.argv[3:]):
+    packages = set()
+    for line in manifest.read_text().splitlines():
         name, *_, version = line.split()
-        if available[name] != {version}:
-            sys.exit(f"{name} {version} does not uniquely match the feed: {available[name]}")
+        if available.get(name) != version:
+            sys.exit(f"{name} {version} does not match the index: {available.get(name)}")
+        packages.add(name)
+    if manifest.name == "r4s-slim-offline.manifest":
+        expected = set(third)
+    else:
+        expected = {"luci-app-openclash", "luci-theme-argon", "dnsmasq-full"}
+        unexpected = packages & {"dnsmasq", "luci-app-passwall", "luci-app-ssr-plus"}
+        if unexpected:
+            sys.exit(f"Unexpected pre-installed packages: {unexpected}")
+    if expected - packages:
+        sys.exit(f"Missing from {manifest.name}: {expected - packages}")
     print(f"{manifest.name}: verified {len(packages)} package versions")
