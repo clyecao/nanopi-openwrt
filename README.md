@@ -1,57 +1,39 @@
-# Nanopi R1S R2S R2C R4S X86 Openwrt 固件
+# NanoPi R4S Slim · OpenWrt 25.12.7
 
-[刷机工具](https://www.balena.io/etcher/)  
-[下载地址](#下载地址)  
-[更新说明](#更新说明)  
-[使用提示](#使用提示)  
-[固件特性](#固件特性)  
-[在线升级](#终端内在线升级方法)  
-[1分钟生成自己所需固件](#1分钟生成自己所需固件)  
+只为 **NanoPi R4S 4 GB LPDDR4 普通版** 构建，使用 OpenWrt 官方 [rockchip/armv8 ImageBuilder](https://downloads.openwrt.org/releases/25.12.7/targets/rockchip/armv8/) 和 `friendlyarm_nanopi-r4s` 配置。请勿用于 R4S Enterprise、R4SE 或 1 GB 机型。
 
-### 下载地址：
-https://github.com/stupidloud/nanopi-openwrt/tags  
-(img.gz档不需要解压，可以直接使用刷机工具刷入)
+## 选择镜像
 
-### 使用提示：
-默认用户名是root, 密码是password，局域网IP为192.168.2.1  
-烧制完固件插入tf卡并启动完成，电脑端显示“网络（已连接）”之后，在浏览器输入 http://immortalwrt/ 可以直接打开路由器后台，无需修改本地连接设置或者查看IP地址。  
-如果网络状态一直是未识别（上电超过5分钟），请直接插拔一次电源重启试试。
+两种镜像均使用 640 MiB 根分区，预装包与离线源相同。只需选择一个写入 TF 卡。
 
-### 终端内在线升级方法：
+| 文件 | 适合场景 |
+| --- | --- |
+| `r4s-slim-squashfs.img.gz` | 日常路由。只读系统配合可写 overlay，可安装插件，也便于恢复出厂设置。 |
+| `r4s-slim-ext4.img.gz` | 需要直接修改系统文件或手动扩容。恢复干净系统通常需要重刷。 |
+
+1. 从本仓库 Actions 的 **R4S Slim** 构建产物或已发布的 Release 下载。解压 Actions 的 ZIP 后，在文件所在目录执行 `sha256sum -c SHA256SUMS` 校验两份镜像。
+2. 备份原卡和配置。使用 [Etcher](https://etcher.balena.io/) 将选中的 `.img.gz` 写入 TF 卡，写入将清空该卡。旧 LEDE / ImmortalWrt 迁移或切换文件系统时建议全新刷卡，手动迁移设置。
+3. 接 LAN 口，电脑使用 DHCP 获取地址，打开 <http://192.168.2.1/>。首次登录使用 `root`，默认无密码，请在接入外网前设置强密码。SSH 主机密钥由设备首次启动时生成。
+
+## 软件与升级
+
+- 预装 LuCI、HTTPS 支持、简体中文语言包、Firewall4、APK 软件包管理器和 RTL8821CU USB 无线网卡驱动。网口沿用官方配置，LAN 为 eth1，WAN 为 eth0。
+- 保留官方在线源，另在 `/local_feed` 内置带签名索引的离线源。包含 DDNS、SQM、UPnP、ttyd、WOL、统计、Aria2、KSMBD、SmartDNS、Adblock、Watchcat、BanIP、vnStat2、PBR、HTTPS DNS Proxy 和 WireGuard 协议支持。按需安装，例如 `apk --no-network add luci-i18n-sqm-zh-cn`。
+- 每次构建都从该稳定版的官方源解析软件包，并核对预装清单 `r4s-slim.manifest` 与离线清单 `r4s-slim-offline.manifest`。两者包含重复的公共依赖。内核模块跟随该版本内核。旧版第三方插件和 opkg 源不再随镜像分发。
+- 后续同版本系列、同文件系统升级可在 LuCI 的「系统 → 备份与升级」上传对应镜像。先备份并确认兼容性检查通过，勿强制刷写。旧版在线升级和自动扩容脚本不适用。
+
+## 构建
+
+在 GitHub Actions 选择 **R4S Slim → Run workflow**。推送到 master 的构建相关改动也会触发构建。只有推送匹配 `r4s-slim-*` 的标签才会创建 Release。无需原作者的缓存、账号或额外令牌。
+
+本地使用 x86_64 Linux 普通用户，在仓库根目录运行。以下依赖适用于 Ubuntu 24.04。
+
 ```bash
-wget -qO- https://github.com/stupidloud/nanopi-openwrt/raw/master/scripts/autoupdate-bash.sh | bash
+sudo apt-get update
+sudo apt-get install -y build-essential curl file gawk gettext libncurses-dev \
+  libssl-dev python3 rsync unzip wget zlib1g-dev zstd
+./r4s-slim/build.sh
+(cd release && sha256sum -c SHA256SUMS)
 ```
-slim版
-```bash
-wget -qO- https://github.com/stupidloud/nanopi-openwrt/raw/master/scripts/autoupdate-bash.sh | ver=-slim bash
-```
-x86安装盘不是sda的情况下使用
-```bash
-wget -qO- https://github.com/klever1988/nanopi-openwrt/raw/master/scripts/autoupdate-bash.sh | disk=sdb bash
-```
-(脚本由gary lau提供，非常感谢！)
 
-### 固件特性：
-- slim版固件只有OpenWrt本体，但内置了“本地软件源”，包含大部分常用插件，不喜欢固件预装繁杂插件的人可以选择这个版本，进入后台软件包选装所需插件
-- 采用ext4文件系统，刷卡之后可自行使用分区工具对sd卡扩容根分区至最大
-- 支持usb无线网卡（RTL8821CU芯片，例如COMFAST 811AC），可以驱动无线网卡运行在5G频段
-- 使用[在线升级](#终端内在线升级方法)时，根分区会自动扩容，方便折腾
-
-### 1分钟生成自己所需固件
-因为本项目预编译了Image builder，生成固件仅需1-3分钟，如果有兴趣自定义固件可以Fork本项目，编辑设备对应的config.seed文件，例如r2s.config.seed, 去掉(整行删除)不需要的luci app软件包配置行，添加自己所需的软件，可用软件的列表可以在github actions构件输出处获取，例如  
-<img src="https://user-images.githubusercontent.com/56048681/114531174-3beafb80-9c7e-11eb-8bcc-b098c3b1cee8.png" width="250" />  
-<img src="https://user-images.githubusercontent.com/56048681/124495884-43d4ba80-ddeb-11eb-95e9-fb096dcfda45.png" width="250" />  
-完成之后进入Actions，点击左侧Build，点击右侧Run workflow输入设备名（r2s/r2c/r4s/r1s/r1s-h3/r1p/r1p-lts）  
-<img src="https://user-images.githubusercontent.com/56048681/114531768-c7648c80-9c7e-11eb-8d72-fe38f9df960d.png" width="250" />  
-再点击Run即可获取自己所需的固件
-
-### 更新说明：
-https://github.com/stupidloud/nanopi-openwrt/blob/master/CHANGELOG.md
-
-#### 本固件NAT基准性能测试：
-<img src="https://raw.githubusercontent.com/stupidloud/nanopi-openwrt/master/assets/NAT.jpg" width="450" />
-
-#### 固件源码：
-https://github.com/coolsnowwolf/lede
-
-https://github.com/immortalwrt/immortalwrt
+修改 [build.sh](r4s-slim/build.sh) 中的 `installed` 和 `optional` 分别调整预装包与离线包。升级 OpenWrt 时，从[官方稳定版信息](https://downloads.openwrt.org/.versions.json)确认版本，再根据对应目标目录的 `sha256sums` 一并更新 `version` 和 `sha256`。脚本仅使用 `r4s-slim/files/` 作为自定义文件，仓库根目录旧版 `files/`、`*.seed` 和 `scripts/` 不参与构建。

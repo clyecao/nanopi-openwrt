@@ -1,0 +1,55 @@
+name: R4S Slim
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'r4s-slim/**'
+      - '.github/workflows/r4s-slim.yml'
+    tags: ['r4s-slim-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install ImageBuilder dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl file gawk gettext libncurses-dev \
+            libssl-dev python3 rsync unzip wget zlib1g-dev zstd
+      - name: Build and verify ext4 and SquashFS
+        run: ./r4s-slim/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: r4s-slim
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/r4s-slim-')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: r4s-slim
+          path: release
+      - name: Publish tagged firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes "NanoPi R4S Slim (4 GB) · ext4 / SquashFS" ./*
