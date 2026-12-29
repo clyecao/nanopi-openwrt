@@ -5,6 +5,21 @@ import updates as u
 
 
 class CheckUpdates(unittest.TestCase):
+    @patch.object(u, "latest")
+    def test_ddns_go_uses_exact_release_version_and_platform(self, latest):
+        name = "ddns-go_6.18.6_linux_arm64.tar.gz"
+        release = {"tag_name": "v6.18.6", "assets": [
+            dict(name=f"ddns-go_{v}_{os_arch}.tar.gz", browser_download_url=os_arch, digest="sha256:abc")
+            for v, os_arch in [("6.18.6", "linux_amd64"), ("6.18.6", "darwin_arm64"),
+                               ("6.18.5", "linux_arm64"), ("6.18.6", "linux_arm64")]]}
+        latest.return_value = release
+        args = ("jeessy2/ddns-go", "ddns-go_6.18.5_linux_arm64.tar.gz", "25.12")
+        self.assertIn(args[0], u.RELEASES)
+        self.assertEqual(u.release_asset(*args), (name, "linux_arm64", "sha256:abc"))
+        release["assets"].pop()
+        with self.assertRaises(ValueError):
+            u.release_asset(*args)
+
     @patch.object(u, "fetch")
     def test_skip_drafts_and_use_published_locks(self, fetch):
         published = ("25.12.8 abc\n", "verified files\n")

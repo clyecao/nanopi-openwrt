@@ -28,7 +28,7 @@ PATHS = {
 RELEASES = {
     "vernesong/OpenClash", "Openwrt-Passwall/openwrt-passwall",
     "jerrykuku/luci-theme-argon", "fw876/helloworld", "tty228/luci-app-wechatpush",
-    "sbwml/luci-app-mosdns", "messense/aliyundrive-webdav",
+    "sbwml/luci-app-mosdns", "messense/aliyundrive-webdav", "jeessy2/ddns-go",
 }
 
 
@@ -113,8 +113,13 @@ def package(filename):
 
 
 def release_asset(repo, file, series):
-    assets = latest(repo)["assets"]
-    if repo == "sbwml/luci-app-mosdns":
+    release = latest(repo)
+    assets = release["assets"]
+    if repo == "jeessy2/ddns-go":
+        version = release["tag_name"].removeprefix("v")
+        numeric(version)
+        pattern = re.escape(f"ddns-go_{version}_linux_arm64.tar.gz")
+    elif repo == "sbwml/luci-app-mosdns":
         pattern = re.escape(f"aarch64_generic-openwrt-{series}.tar.gz")
     elif repo == "messense/aliyundrive-webdav":
         pattern = r"aliyundrive-webdav-v[\d.]+\.aarch64-unknown-linux-musl\.tar\.gz"

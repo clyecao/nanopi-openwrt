@@ -6,6 +6,7 @@
 
 - OpenClash 0.48.002，附 OpenClash 官方 core 分支 master/meta 的 ARM64 内核 `alpha-gbc76c13`。插件默认关闭，没有预置订阅、节点或代理规则。导入自己的配置后再启用。
 - Argon 3.2.3-r1，设为默认主题。该版本把设置页面并入主题包，另附简体中文翻译。
+- DDNS-GO 6.18.5-r1，含 LuCI 界面和简体中文包。全新安装默认关闭，不监听管理端口。启用后使用独立的 `ddns-go` 账号运行。服务开关保存在 `/etc/config/ddns-go`，域名凭据保存在 `/etc/ddns-go/config.yaml`，请妥善保管备份。官方 DDNS 和腾讯 DDNS 仍可从离线源选装。
 - 使用 dnsmasq-full、ip-full、TUN、nftables TProxy 与 socket 模块。避免同时开启多个接管 DNS 或透明代理的服务。
 
 ## 离线选装

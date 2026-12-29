@@ -1,6 +1,6 @@
 # NanoPi R4S Slim · OpenWrt
 
-**默认预装 OpenClash 和 Argon**。Argon 为默认主题。OpenClash 自带 ARM64 Meta 内核，导入自己的配置后再启用。详见[插件迁移、离线安装及兼容性说明](r4s-slim/PLUGINS.md)。
+**预装 OpenClash、Argon 和 DDNS-GO**。Argon 为默认主题。OpenClash 自带 ARM64 Meta 内核，导入自己的配置后再启用。DDNS-GO 默认关闭。详见[插件迁移、离线安装及兼容性说明](r4s-slim/PLUGINS.md)。
 
 只为 **NanoPi R4S 4 GB LPDDR4 普通版** 构建，使用 OpenWrt 官方 [rockchip/armv8 ImageBuilder](https://downloads.openwrt.org/releases/25.12.7/targets/rockchip/armv8/) 和 `friendlyarm_nanopi-r4s` 配置。请勿用于 R4S Enterprise、R4SE 或 1 GB 机型。
 
@@ -19,6 +19,7 @@
 
 ## 软件与升级
 
+- 需要动态域名时，在 LuCI「服务 → DDNS-Go」勾选启用并保存应用。通过可信内网访问 `http://192.168.2.1:9876`（修改过 LAN 地址时使用新地址），立即设置管理密码并配置 DNS 服务商。请勿将管理端口开放到公网。保留配置升级时，已有的启用状态和设置可能会沿用。
 - 预装 LuCI、HTTPS 支持、简体中文语言包、Firewall4、APK 软件包管理器和 RTL8821CU USB 无线网卡驱动。网口沿用官方配置，LAN 为 eth1，WAN 为 eth0。
 - 保留官方在线源，在 `/local_feed` 内置带签名索引的离线源。初始版本共 471 个包（含依赖），可在 LuCI 中选装或运行 `apk --no-network add luci-i18n-sqm-zh-cn`。离线源约占 225 MiB，请按需安装。
 - 预装包清单为 `r4s-slim.manifest`，离线包清单为 `r4s-slim-offline.manifest`，第三方包版本见 `r4s-slim-third-party.json`。三份清单有重叠。
@@ -26,7 +27,7 @@
 
 ## 每周自动更新
 
-每周一北京时间 **04:17**，GitHub Actions 检查 OpenWrt 稳定版、第三方插件的正式发行版、OpenClash ARM64 内核、已选插件源码目录及 ImmortalWrt 签名软件源。GitHub 排队可能导致延迟。只有构建输入变化时才重新编译。两种镜像通过校验后一起发布到 [Releases](https://github.com/clyecao/nanopi-openwrt/releases/latest)，不覆盖历史版本。
+每周一北京时间 **04:17**，GitHub Actions 检查 OpenWrt 稳定版、第三方插件的正式发行版、OpenClash ARM64 内核、已选插件源码目录及 ImmortalWrt 签名软件源。DDNS-GO 主程序跟踪 [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go/releases/latest) 的 Linux ARM64 正式版，LuCI 界面和简体中文包跟踪 ImmortalWrt 签名源。GitHub 排队可能导致延迟。只有构建输入变化时才重新编译。两种镜像通过校验后一起发布到 [Releases](https://github.com/clyecao/nanopi-openwrt/releases/latest)，不覆盖历史版本。
 
 每次发布的「版本对比」以最近一个附带固件元数据和第三方清单的 R4S Slim 正式版为基准。表格始终列出 OpenWrt，并列出变更、新增和移除的第三方组件。展开表格下方的列表可查看版本号未变的组件。插件版本取自实际构建的软件包清单，部分包的版本号含构建时间。OpenClash Meta 内核单独列出，无法读取上游版本号时显示锁定的 Git 提交号。构建完成后也可在 Actions 摘要中预览对比结果。
 

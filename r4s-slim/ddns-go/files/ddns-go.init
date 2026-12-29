@@ -1,0 +1,42 @@
+#!/bin/sh /etc/rc.common
+# shellcheck shell=busybox
+# SPDX-License-Identifier: GPL-2.0-only
+# Adapted from ImmortalWrt packages/net/ddns-go, Copyright (C) 2023 ImmortalWrt.org
+
+# shellcheck disable=SC2034 # Used by /etc/rc.common
+START=99
+# shellcheck disable=SC2034
+USE_PROCD=1
+
+start_service() {
+	local enabled listen ttl dns noweb insecure dir=/etc/ddns-go
+	config_load ddns-go || return 1
+	config_get_bool enabled config enabled 0
+	[ "$enabled" -eq 1 ] || return 0
+
+	config_get listen config listen '[::]:9876'
+	config_get ttl config ttl 300
+	config_get dns config dns
+	config_get_bool noweb config noweb 0
+	config_get_bool insecure config insecure 0
+
+	# DNS provider credentials must only be accessible to the service account.
+	mkdir -p "$dir" && chmod 700 "$dir" && chown ddns-go:ddns-go "$dir" || return 1
+	if [ -f "$dir/config.yaml" ]; then
+		chown -h ddns-go:ddns-go "$dir/config.yaml" || return 1
+	fi
+
+	procd_open_instance ddns-go
+	procd_set_param command /usr/bin/ddns-go -c "$dir/config.yaml" -l "$listen" -f "$ttl"
+	[ -z "$dns" ] || procd_append_param command -dns "$dns"
+	[ "$noweb" -eq 0 ] || procd_append_param command -noweb
+	[ "$insecure" -eq 0 ] || procd_append_param command -skipVerify
+	procd_set_param user ddns-go
+	procd_set_param respawn
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger ddns-go
+}

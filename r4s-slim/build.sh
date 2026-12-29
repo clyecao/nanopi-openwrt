@@ -16,6 +16,7 @@ installed=(
     luci-ssl luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn
     luci-i18n-package-manager-zh-cn resize2fs
     -dnsmasq dnsmasq-full luci-app-openclash luci-theme-argon
+    ddns-go luci-app-ddns-go luci-i18n-ddns-go-zh-cn
     luci-i18n-argon-config-zh-cn kmod-nft-tproxy kmod-nft-socket kmod-inet-diag
     kmod-rtw88-8821cu iwinfo wpad-basic-mbedtls
 )
@@ -42,6 +43,7 @@ tar -xOzf "$work/inputs/core.tar.gz" clash > files/etc/openclash/core/clash_meta
 chmod 755 files/etc/openclash/core/clash_meta
 # Only these third-party packages may enter the default firmware.
 cp "$work"/custom/{luci-app-openclash,luci-theme-argon,luci-i18n-argon-config-zh-cn}-*.apk packages/
+cp "$work"/custom/{ddns-go,luci-app-ddns-go,luci-i18n-ddns-go-zh-cn}-*.apk packages/
 make -s _check_keys
 apk="$PWD/staging_dir/host/bin/apk"
 repo=("$apk" --root "$PWD/apk-root" --arch aarch64_generic --keys-dir "$PWD/keys"
@@ -83,6 +85,15 @@ grep -Fq 'bin/e2fsck -fn "$@"' include/image.mk
 # The rockchip ImageBuilder produces both ext4 and SquashFS in one pass.
 make image PROFILE="$profile" ROOTFS_PARTSIZE=640 \
     FILES="$PWD/files" ADD_LOCAL_KEY=1 PACKAGES="${installed[*]}"
+
+# Both filesystems are packed from this same root.
+roots=(build_dir/target-*/root-rockchip)
+root=${roots[0]}
+test -x "$root/usr/bin/ddns-go"
+test -x "$root/etc/init.d/ddns-go"
+grep -q '^ddns-go:' "$root/etc/passwd"
+grep -Eq "^[[:space:]]*option enabled '0'$" "$root/etc/config/ddns-go"
+tar -xOzf "$work"/inputs/ddns-go_*_linux_arm64.tar.gz ddns-go | cmp - "$root/usr/bin/ddns-go"
 
 prefix="bin/targets/rockchip/armv8/openwrt-$version-rockchip-armv8-$profile"
 mkdir artifacts

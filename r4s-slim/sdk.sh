@@ -2,6 +2,7 @@
 # Run from a temporary directory with verified inputs in ./inputs.
 set -euo pipefail
 umask 022
+here=$(cd "$(dirname "$0")" && pwd)
 mkdir sdk src
 tar xf inputs/sdk.tar.zst -C sdk --strip-components=1
 for name in luci nas-packages nas-packages-luci sun aliyun inf home small; do
@@ -14,6 +15,14 @@ for name in luci nas-packages nas-packages-luci sun aliyun inf home small; do
     tar xf "inputs/$name.tar.gz" -C "src/$name" --strip-components=1 "${members[@]}"
 done
 cd sdk
+# Track the official Go release separately from the LuCI APKs.
+ddns=(../inputs/ddns-go_*_linux_arm64.tar.gz)
+[[ ${#ddns[@]} == 1 && ${ddns[0]} =~ /ddns-go_([0-9]+\.[0-9]+\.[0-9]+)_linux_arm64\.tar\.gz$ ]]
+cp -a "$here/ddns-go" package/
+sed -i "s/@VERSION@/${BASH_REMATCH[1]}/" package/ddns-go/Makefile
+tar -xzf "${ddns[0]}" -C package/ddns-go ddns-go LICENSE
+file package/ddns-go/ddns-go | grep -E 'ELF 64-bit.*ARM aarch64.*statically linked'
+
 mkdir -p feeds
 ln -s ../../src/luci feeds/luci
 make -C feeds/luci/modules/luci-base/src po2lmo
@@ -41,7 +50,7 @@ sed -i "s/'1'/'0'/g" "$turbo/root/etc/config/turboacc"
 mv package/kernel ../kernel-recipes
 sed -i '/^package-y += kernel\/linux$/d' package/Makefile
 sed -i '/^config LUCI_LANG_zh_Hans$/,/^$/s/default n/default y/' Config-build.in
-targets=(package/{luci-*,ddnsto,linkease*,aliyundrive-webdav})
+targets=(package/{luci-*,ddns-go,ddnsto,linkease*,aliyundrive-webdav})
 {
     printf 'CONFIG_%s=n\n' ALL ALL_KMODS ALL_NONSHARED AUTOREMOVE
     for dir in "${targets[@]}"; do

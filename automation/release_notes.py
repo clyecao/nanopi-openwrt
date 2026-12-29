@@ -14,6 +14,9 @@ CORE = "OpenClash Meta (ARM64)"
 LABELS = {
     "luci-app-openclash": "OpenClash",
     "luci-theme-argon": "Argon",
+    "ddns-go": "DDNS-GO",
+    "luci-app-ddns-go": "DDNS-GO (LuCI)",
+    "luci-i18n-ddns-go-zh-cn": "DDNS-GO 简体中文",
     "luci-app-passwall": "PassWall",
     "luci-app-ssr-plus": "SSR Plus+",
     "luci-app-mosdns": "MosDNS (LuCI)",

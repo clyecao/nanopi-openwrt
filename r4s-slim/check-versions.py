@@ -24,7 +24,8 @@ for manifest in map(Path, sys.argv[3:]):
     if manifest.name == "r4s-slim-offline.manifest":
         expected = set(third)
     else:
-        expected = {"luci-app-openclash", "luci-theme-argon", "dnsmasq-full"}
+        expected = {"luci-app-openclash", "luci-theme-argon", "dnsmasq-full",
+                    "ddns-go", "luci-app-ddns-go", "luci-i18n-ddns-go-zh-cn"}
         unexpected = packages & {"dnsmasq", "luci-app-passwall", "luci-app-ssr-plus"}
         if unexpected:
             sys.exit(f"Unexpected pre-installed packages: {unexpected}")

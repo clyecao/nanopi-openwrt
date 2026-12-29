@@ -145,7 +145,8 @@ jobs:
             cp ../locks/{openwrt,third-party}.lock .
           fi
           {
-            echo '适用于 NanoPi R4S 4 GB 普通版，预装 OpenClash 和 Argon。'
+            echo '适用于 NanoPi R4S 4 GB 普通版，预装 OpenClash、Argon 和 DDNS-GO。'
+            echo 'DDNS-GO 默认关闭。需要时在 LuCI「服务 → DDNS-Go」启用，随后从内网访问管理页并设置密码。'
             echo '日常使用可选 SquashFS，需要手动扩容可选 ext4。首次登录 192.168.2.1，请立即设置 root 密码。'
             echo
             echo "[构建记录]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
