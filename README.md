@@ -28,6 +28,8 @@
 
 每周一北京时间 **04:17**，GitHub Actions 检查 OpenWrt 稳定版、第三方插件的正式发行版、OpenClash ARM64 内核、已选插件源码目录及 ImmortalWrt 签名软件源。GitHub 排队可能导致延迟。只有构建输入变化时才重新编译。两种镜像通过校验后一起发布到 [Releases](https://github.com/clyecao/nanopi-openwrt/releases/latest)，不覆盖历史版本。
 
+每次发布的「版本对比」以最近一个附带固件元数据和第三方清单的 R4S Slim 正式版为基准。表格始终列出 OpenWrt，并列出变更、新增和移除的第三方组件。展开表格下方的列表可查看版本号未变的组件。插件版本取自实际构建的软件包清单，部分包的版本号含构建时间。OpenClash Meta 内核单独列出，无法读取上游版本号时显示锁定的 Git 提交号。构建完成后也可在 Actions 摘要中预览对比结果。
+
 初次检查以仓库中两份锁定文件为基准，之后使用最近一次自动发布所附的 `openwrt.lock` 和 `third-party.lock`。自动任务不写入 master。每个自动发布标签包含 OpenWrt 版本、任务编号、尝试次数及输入摘要。复用某版输入时，将这两个附件放到该标签源码的 `r4s-slim/` 目录再运行构建脚本。
 
 若上游变更导致签名无法验证、缺少匹配架构的软件包或不再支持当前构建方式，工作流会失败，上一版固件继续可用。请查看 [Actions 日志](https://github.com/clyecao/nanopi-openwrt/actions/workflows/r4s-slim.yml)。公开仓库若连续 60 天没有活动，GitHub 可能暂停定时任务，可在 Actions 页面重新启用。
