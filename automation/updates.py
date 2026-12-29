@@ -268,12 +268,23 @@ def main():
     releases = api(repo + "/releases?per_page=100")
     old = baseline(repo, releases)
     base, lock, changes = resolve(*old)
+    current = old[0].split()[0]
     version = base.split()[0]
     tag = f"v{version}-r4s-slim-{fingerprint(base, lock)}"
     published = any(re.fullmatch(TAG, r["tag_name"]) and r["tag_name"].endswith("-" + fingerprint(base, lock))
                     and not r["draft"] and not r["prerelease"] for r in releases)
-    changed = bool(changes) and not published
-    print(f"OpenWrt {version} · {tag}", "Updated:" if changed else "No new release", *changes)
+    # Only an OpenWrt version increase can trigger the weekly build. A manual
+    # update can still publish plugin changes against the same stable version.
+    newer = numeric(version) > numeric(current)
+    scheduled = os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+    changed = bool(changes) and not published and (newer or not scheduled)
+    if published or not changes:
+        status = "当前没有需要发布的更新"
+    elif newer:
+        status = f"OpenWrt 稳定版升级：{current} → {version}，将包含最新插件。"
+    else:
+        status = "OpenWrt 稳定版未升级，每周任务跳过构建和发布。可通过手动 update 发布以下变更。"
+    print(f"OpenWrt {version} · {tag}", status, *changes)
     if changed:
         dest = Path("candidate")
         dest.mkdir(exist_ok=True)
@@ -284,7 +295,7 @@ def main():
             print(f"changed={str(changed).lower()}\nversion={version}\ntag={tag}", file=output)
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
             print(f"### OpenWrt {version} · R4S Slim", file=summary)
-            print("检测到更新" if changed else "当前没有需要发布的更新", file=summary)
+            print(status, file=summary)
             for item in changes:
                 print(f"- `{item}`", file=summary)
 

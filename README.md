@@ -27,7 +27,9 @@
 
 ## 每周自动更新
 
-每周一北京时间 **04:17**，GitHub Actions 检查 OpenWrt 稳定版、第三方插件的正式发行版、OpenClash ARM64 内核、已选插件源码目录及 ImmortalWrt 签名软件源。DDNS-GO 主程序跟踪 [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go/releases/latest) 的 Linux ARM64 正式版，LuCI 界面和简体中文包跟踪 ImmortalWrt 签名源。GitHub 排队可能导致延迟。只有构建输入变化时才重新编译。两种镜像通过校验后一起发布到 [Releases](https://github.com/clyecao/nanopi-openwrt/releases/latest)，不覆盖历史版本。
+每周一北京时间 **04:17**，GitHub Actions 检查 OpenWrt 和第三方插件。**仅当 OpenWrt 稳定版号高于当前基准时，定时任务才会构建固件**。插件、内核、软件源或同版本校验值单独变化时，任务只在 Actions 摘要中列出变更。下次 OpenWrt 升级时会一并更新插件，校验 ext4 和 SquashFS 两种镜像后发布到 [Releases](https://github.com/clyecao/nanopi-openwrt/releases/latest)。
+
+检查范围包括第三方插件的正式发行版、OpenClash ARM64 内核、已选插件源码目录及 ImmortalWrt 签名软件源。DDNS-GO 主程序跟踪 [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go/releases/latest) 的 Linux ARM64 正式版，LuCI 界面和简体中文包跟踪 ImmortalWrt 签名源。
 
 每次发布的「版本对比」以最近一个附带固件元数据和第三方清单的 R4S Slim 正式版为基准。表格始终列出 OpenWrt，并列出变更、新增和移除的第三方组件。展开表格下方的列表可查看版本号未变的组件。插件版本取自实际构建的软件包清单，部分包的版本号含构建时间。OpenClash Meta 内核单独列出，无法读取上游版本号时显示锁定的 Git 提交号。构建完成后也可在 Actions 摘要中预览对比结果。
 
@@ -43,7 +45,7 @@
 | 方式 | 行为 |
 | --- | --- |
 | `check` | 只检查更新，不编译或发布 |
-| `update` | 立即执行一次与每周计划相同的检查，有更新才构建并发布 |
+| `update` | 手动检查并发布更新。即使只有插件变化，也会构建和发布 |
 | `build` | 按仓库锁定版本构建，只上传到 Actions |
 
 推送至 master 的构建相关改动仍会触发普通构建。手动推送 `r4s-slim-*` 标签会按该标签的锁定版本构建并发布。

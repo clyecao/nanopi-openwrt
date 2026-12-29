@@ -1,10 +1,40 @@
+import os
+import tempfile
 import unittest
+from contextlib import chdir, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 import updates as u
 
 
 class CheckUpdates(unittest.TestCase):
+    @patch.object(u, "api", return_value=[])
+    @patch.object(u, "baseline", return_value=("25.12.9 old\n", "previous plugins\n"))
+    @patch.object(u, "resolve")
+    def test_weekly_requires_newer_openwrt(self, resolve, *_):
+        cases = [
+            ("schedule", "25.12.9 old\n", ["ddns-go"], False),
+            ("schedule", "25.12.9 replaced\n", ["OpenWrt 25.12.9"], False),
+            ("schedule", "25.12.10 new\n", ["OpenWrt 25.12.10", "ddns-go"], True),
+            ("workflow_dispatch", "25.12.9 old\n", ["ddns-go"], True),
+        ]
+        for event, base, changes, expected in cases:
+            resolve.return_value = base, "updated plugins\n", changes
+            env = {"GITHUB_REPOSITORY": "a/b", "GITHUB_EVENT_NAME": event,
+                   "GITHUB_OUTPUT": "output", "GITHUB_STEP_SUMMARY": "summary"}
+            with (self.subTest(event=event, base=base), tempfile.TemporaryDirectory() as tmp,
+                  chdir(tmp), patch.dict(os.environ, env), redirect_stdout(None)):
+                u.main()
+                self.assertIn(f"changed={str(expected).lower()}", Path("output").read_text().splitlines())
+                self.assertIn(changes[-1], Path("summary").read_text())
+                if expected:
+                    self.assertEqual(Path("candidate/openwrt.lock").read_text(), base)
+                    self.assertEqual(Path("candidate/third-party.lock").read_text(), "updated plugins\n")
+                else:
+                    self.assertFalse(Path("candidate").exists())
+                    self.assertIn("跳过构建和发布", Path("summary").read_text())
+
     @patch.object(u, "latest")
     def test_ddns_go_uses_exact_release_version_and_platform(self, latest):
         name = "ddns-go_6.18.6_linux_arm64.tar.gz"
