@@ -1,7 +1,17 @@
 name: R4S Slim
 
 on:
+  schedule:
+    # Monday 04:17 in China (UTC+8)
+    - cron: '17 20 * * 0'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: '检查并发布更新 / 仅检查 / 按仓库锁定版本构建'
+        type: choice
+        options: [update, check, build]
+        default: check
+        required: true
   push:
     branches: [master]
     paths:
@@ -12,15 +22,54 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: r4s-slim-${{ github.ref }}-${{ inputs.mode == 'check' && 'preview' || 'build' }}
+  cancel-in-progress: false
+
 jobs:
+  check:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'build')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.updates.outputs.changed }}
+      version: ${{ steps.updates.outputs.version }}
+      tag: ${{ steps.updates.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Test update selection
+        run: python3 -m unittest discover -s automation
+      - name: Check stable releases, source directories and signed APK feeds
+        id: updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 automation/updates.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.updates.outputs.changed == 'true'
+        with:
+          name: update-locks
+          path: candidate/*.lock
+          if-no-files-found: error
+
   build:
+    needs: check
+    if: >-
+      !cancelled() && (needs.check.result == 'skipped' ||
+      (needs.check.result == 'success' && needs.check.outputs.changed == 'true' && inputs.mode != 'check'))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install ImageBuilder dependencies
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.check.outputs.changed == 'true'
+        with:
+          name: update-locks
+          path: r4s-slim
+      - name: Install ImageBuilder and SDK dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bison curl file flex gawk gettext libncurses-dev \
@@ -35,8 +84,12 @@ jobs:
           compression-level: 0
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/r4s-slim-')
-    needs: build
+    needs: [check, build]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/r4s-slim-')) ||
+      (github.ref == 'refs/heads/master' && needs.check.outputs.changed == 'true' &&
+      (github.event_name == 'schedule' || inputs.mode == 'update')))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -45,11 +98,61 @@ jobs:
         with:
           name: r4s-slim
           path: release
-      - name: Publish tagged firmware
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.check.outputs.changed == 'true'
+        with:
+          name: update-locks
+          path: locks
+      - name: Verify both images and release inputs
+        working-directory: release
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sha256sum r4s-slim-{ext4,squashfs}.img.gz | diff - SHA256SUMS
+          for fs in ext4 squashfs; do
+            jq -e --arg v "$VERSION" '.supported_devices == ["friendlyarm,nanopi-r4s"] and
+              .version.target == "rockchip/armv8" and ($v == "" or .version.version == $v)' "r4s-slim-$fs.json"
+          done
+          if [[ -n $TAG ]]; then
+            hash=$(cat ../locks/{openwrt,third-party}.lock | sha256sum | cut -c1-16)
+            [[ $TAG == "v$VERSION-r4s-slim-$hash" ]]
+          fi
+      - name: Publish both verified images
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+          TAG: ${{ needs.check.outputs.tag }}
+        working-directory: release
         run: |
-          cd release
-          sha256sum -c SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "$GITHUB_REF_NAME" --notes "NanoPi R4S Slim (4 GB) · ext4 / SquashFS" ./*
+          set -euo pipefail
+          flags=()
+          if [[ -z $TAG ]]; then
+            TAG=$GITHUB_REF_NAME
+            VERSION=$(jq -r .version.version r4s-slim-ext4.json)
+            flags=(--verify-tag)
+          else
+            flags=(--target "$GITHUB_SHA")
+            # A failed upload can leave a draft. Keep it unpublished and use
+            # a unique run ID on retry, with the same input fingerprint.
+            TAG="v$VERSION-r4s-slim-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${TAG##*-}"
+            cp ../locks/{openwrt,third-party}.lock .
+          fi
+          {
+            echo '适用于 NanoPi R4S 4 GB 普通版，预装 OpenClash 和 Argon。'
+            echo '日常使用可选 SquashFS，需要手动扩容可选 ext4。首次登录 192.168.2.1，请立即设置 root 密码。'
+            echo
+            echo "[构建记录]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            echo '### SHA-256'
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } > ../notes.md
+          files=(r4s-slim-{ext4,squashfs}.img.gz SHA256SUMS r4s-slim{,-offline}.manifest
+                 r4s-slim-{ext4,squashfs,third-party}.json)
+          if [[ -f openwrt.lock ]]; then files+=(openwrt.lock third-party.lock); fi
+          gh release create "$TAG" "${flags[@]}" --title "NanoPi R4S Slim · OpenWrt $VERSION" \
+            --notes-file ../notes.md "${files[@]}"

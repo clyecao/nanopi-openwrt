@@ -12,6 +12,6 @@ while read -r hash file url; do
 done < "$src/third-party.lock"
 cp inputs/*.apk custom/
 # Use the official OpenWrt geodata packages rather than mixing feed versions.
-tar -xzf inputs/aarch64_generic-openwrt-25.12.tar.gz --strip-components=1 -C custom \
+tar -xzf inputs/aarch64_generic-openwrt-*.tar.gz --strip-components=1 -C custom \
     --wildcards 'packages_ci/luci-*.apk' 'packages_ci/mosdns-*.apk' 'packages_ci/geo2txt-*.apk'
 "$src/sdk.sh"

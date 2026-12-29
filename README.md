@@ -1,6 +1,6 @@
-# NanoPi R4S Slim · OpenWrt 25.12.7
+# NanoPi R4S Slim · OpenWrt
 
-**默认预装 OpenClash 0.48.002 和 Argon 3.2.3**。Argon 为默认主题。OpenClash 自带 ARM64 Meta 内核，导入自己的配置后再启用。详见[插件迁移、离线安装及兼容性说明](r4s-slim/PLUGINS.md)。
+**默认预装 OpenClash 和 Argon**。Argon 为默认主题。OpenClash 自带 ARM64 Meta 内核，导入自己的配置后再启用。详见[插件迁移、离线安装及兼容性说明](r4s-slim/PLUGINS.md)。
 
 只为 **NanoPi R4S 4 GB LPDDR4 普通版** 构建，使用 OpenWrt 官方 [rockchip/armv8 ImageBuilder](https://downloads.openwrt.org/releases/25.12.7/targets/rockchip/armv8/) 和 `friendlyarm_nanopi-r4s` 配置。请勿用于 R4S Enterprise、R4SE 或 1 GB 机型。
 
@@ -20,13 +20,30 @@
 ## 软件与升级
 
 - 预装 LuCI、HTTPS 支持、简体中文语言包、Firewall4、APK 软件包管理器和 RTL8821CU USB 无线网卡驱动。网口沿用官方配置，LAN 为 eth1，WAN 为 eth0。
-- 保留官方在线源，在 `/local_feed` 内置带签名索引的离线源。共 471 个包（含依赖），可在 LuCI 中选装或运行 `apk --no-network add luci-i18n-sqm-zh-cn`。离线源约占 225 MiB，请按需安装。
+- 保留官方在线源，在 `/local_feed` 内置带签名索引的离线源。初始版本共 471 个包（含依赖），可在 LuCI 中选装或运行 `apk --no-network add luci-i18n-sqm-zh-cn`。离线源约占 225 MiB，请按需安装。
 - 预装包清单为 `r4s-slim.manifest`，离线包清单为 `r4s-slim-offline.manifest`，第三方包版本见 `r4s-slim-third-party.json`。三份清单有重叠。
 - 后续同版本系列、同文件系统升级可在 LuCI 的「系统 → 备份与升级」上传对应镜像。先备份并确认兼容性检查通过，勿强制刷写。旧版在线升级和自动扩容脚本不适用。
 
-## 构建
+## 每周自动更新
 
-在 GitHub Actions 选择 **R4S Slim → Run workflow**。推送到 master 的构建相关改动也会触发构建。只有推送匹配 `r4s-slim-*` 的标签才会创建 Release。无需原作者的缓存、账号或额外令牌。
+每周一北京时间 **04:17**，GitHub Actions 检查 OpenWrt 稳定版、第三方插件的正式发行版、OpenClash ARM64 内核、已选插件源码目录及 ImmortalWrt 签名软件源。GitHub 排队可能导致延迟。只有构建输入变化时才重新编译。两种镜像通过校验后一起发布到 [Releases](https://github.com/clyecao/nanopi-openwrt/releases/latest)，不覆盖历史版本。
+
+初次检查以仓库中两份锁定文件为基准，之后使用最近一次自动发布所附的 `openwrt.lock` 和 `third-party.lock`。自动任务不写入 master。每个自动发布标签包含 OpenWrt 版本、任务编号、尝试次数及输入摘要。复用某版输入时，将这两个附件放到该标签源码的 `r4s-slim/` 目录再运行构建脚本。
+
+若上游变更导致签名无法验证、缺少匹配架构的软件包或不再支持当前构建方式，工作流会失败，上一版固件继续可用。请查看 [Actions 日志](https://github.com/clyecao/nanopi-openwrt/actions/workflows/r4s-slim.yml)。公开仓库若连续 60 天没有活动，GitHub 可能暂停定时任务，可在 Actions 页面重新启用。
+
+## 手动构建
+
+
+在 Actions 选择 **R4S Slim → Run workflow**，选择 master 和运行方式。
+
+| 方式 | 行为 |
+| --- | --- |
+| `check` | 只检查更新，不编译或发布 |
+| `update` | 立即执行一次与每周计划相同的检查，有更新才构建并发布 |
+| `build` | 按仓库锁定版本构建，只上传到 Actions |
+
+推送至 master 的构建相关改动仍会触发普通构建。手动推送 `r4s-slim-*` 标签会按该标签的锁定版本构建并发布。
 
 本地使用 x86_64 Linux 普通用户，在仓库根目录运行。以下依赖适用于 Ubuntu 24.04。
 
@@ -38,4 +55,4 @@ sudo apt-get install -y build-essential bison curl file flex gawk gettext libncu
 (cd release && sha256sum -c SHA256SUMS)
 ```
 
-修改 [build.sh](r4s-slim/build.sh) 中的 `installed` 和 `optional` 分别调整预装包与离线包。第三方插件和内核的下载地址与校验值见 [third-party.lock](r4s-slim/third-party.lock)。升级 OpenWrt 时，从[官方稳定版信息](https://downloads.openwrt.org/.versions.json)确认版本，再根据对应目标目录的 `sha256sums` 一并更新 `version` 和 `sha256`。脚本仅使用 `r4s-slim/files/` 作为自定义文件，仓库根目录旧版 `files/`、`*.seed` 和 `scripts/` 不参与构建。
+修改 [build.sh](r4s-slim/build.sh) 中的 `installed` 和 `optional` 分别调整预装包与离线包。第三方插件和内核的下载地址与校验值见 [third-party.lock](r4s-slim/third-party.lock)。仓库默认 OpenWrt 版本和 ImageBuilder 校验值位于 [openwrt.lock](r4s-slim/openwrt.lock)。只使用 `r4s-slim/files/` 自定义系统文件，根目录旧版 `files/`、`*.seed` 和 `scripts/` 不参与构建。

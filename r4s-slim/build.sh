@@ -2,12 +2,12 @@
 set -euo pipefail
 umask 022
 
-version=25.12.7
-sha256=880a78cc53147f924b6e271867bb883522c49f74492accd96dc6abc5e79cb0b8
+src=$(cd "$(dirname "$0")" && pwd)
+read -r version sha256 < "$src/openwrt.lock"
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $sha256 =~ ^[0-9a-f]{64}$ ]]
 profile=friendlyarm_nanopi-r4s
 base=https://downloads.openwrt.org/releases/$version/targets/rockchip/armv8
 archive=openwrt-imagebuilder-$version-rockchip-armv8.Linux-x86_64.tar.zst
-src=$(cd "$(dirname "$0")" && pwd)
 out="$src/../release"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
